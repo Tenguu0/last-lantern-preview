@@ -367,7 +367,7 @@ class TitleScene extends Phaser.Scene {
       if (m) stopMusic(this); else startMusic(this);
       this.scene.restart();
     }, 220);
-    txt(this, W / 2, H - 16, 'Drag / WASD / Arrows to move · Space places a ward · M mute', 16, '#cfe0ff').setDepth(5);
+    txt(this, W / 2, H - 16, 'Joystick / WASD move · LIGHT button or E relights ublik · WARD or Space · M mute', 16, '#cfe0ff').setDepth(5);
     window.LAST_LANTERN = { scene: this, state: () => ({ scene: 'title' }) };
   }
 }
@@ -382,7 +382,7 @@ class HowtoScene extends Phaser.Scene {
       'You are Slamet, the ronda night-watchman of an ancient Javanese village.',
       'Tuyul, pocong, kuntilanak and genderuwo hunt the flames.',
       '',
-      'Move: drag, WASD, or arrow keys.',
+      'Move: left joystick (touch), drag, WASD, or arrow keys.',
       'Six small ublik hang on drop ropes from a long rope tied pole-to-pole',
       'between the two corner houses, which face each other.',
       'Ghosts come one or two at a time, hunting the ublik flames.',
@@ -390,10 +390,10 @@ class HowtoScene extends Phaser.Scene {
       'Calm gamelan turns tense when a ghost appears.',
       'While a ghost hunts, the night itself stretches longer.',
       'Red elite variants in late nights: faster, tougher, ward-resistant.',
-      'Stand under a dark ublik to relight it (costs oil).',
+      'Stand under a dark ublik and press LIGHT (E) to relight it (costs oil).',
       'Villagers walk the path; when a ghost nears they run inside and shut the door.',
       'Pick up oil flasks. Ghosts steal oil if they touch you.',
-      'Space / Ward button: place a protective ward.',
+      'Ward button (right) / Space: place a protective ward.',
       'Dark ublik raise Darkness — at 100% the village falls.',
       'Survive until dawn, then choose an upgrade.',
       'The village grows with you across seven nights.',
@@ -783,14 +783,54 @@ class PlayScene extends Phaser.Scene {
 
     this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT');
     this.pointerTarget = null;
+    // Virtual joystick (left, touch): floating base where the thumb lands,
+    // analog drag vector drives Slamet. Mouse keeps drag-to-move.
+    this.input.addPointer(2); // joystick thumb + ward thumb at once
+    this.joy = { active: false, id: null, baseX: 112, baseY: 428, r: 64, dx: 0, dy: 0 };
+    this.joyGfx = this.add.graphics().setDepth(70);
+    this.drawJoystick();
     this.input.on('pointerdown', p => {
       startMusic(this);
+      if (p.wasTouch || p.pointerType === 'touch') {
+        if (p.x < W * 0.45 && p.y > 240 && !this.joy.active) {
+          this.joy.active = true; this.joy.id = p.id;
+          this.joy.baseX = Phaser.Math.Clamp(p.x, 76, 330);
+          this.joy.baseY = Phaser.Math.Clamp(p.y, 300, 464);
+          this.joy.dx = 0; this.joy.dy = 0;
+          this.drawJoystick();
+        }
+        return; // touch never uses drag-to-move
+      }
       if (p.y < 430) return; // HUD area
       this.pointerTarget = { x: p.worldX, y: p.worldY };
     });
-    this.input.on('pointermove', p => { if (p.isDown && p.y >= 430) this.pointerTarget = { x: p.worldX, y: p.worldY }; });
-    this.input.on('pointerup', () => { this.pointerTarget = null; });
+    this.input.on('pointermove', p => {
+      if (this.joy.active && p.id === this.joy.id) {
+        let dx = (p.x - this.joy.baseX) / this.joy.r;
+        let dy = (p.y - this.joy.baseY) / this.joy.r;
+        const m = Math.hypot(dx, dy);
+        if (m > 1) { dx /= m; dy /= m; }
+        if (Math.hypot(dx, dy) < 0.16) { dx = 0; dy = 0; } // deadzone
+        this.joy.dx = dx; this.joy.dy = dy;
+        this.drawJoystick();
+        return;
+      }
+      if (!(p.wasTouch || p.pointerType === 'touch') && p.isDown && p.y >= 430)
+        this.pointerTarget = { x: p.worldX, y: p.worldY };
+    });
+    const joyEnd = p => {
+      if (this.joy.active && p.id === this.joy.id) {
+        this.joy.active = false; this.joy.id = null;
+        this.joy.dx = 0; this.joy.dy = 0;
+        this.joy.baseX = 112; this.joy.baseY = 428;
+        this.drawJoystick();
+      }
+      if (!(p.wasTouch || p.pointerType === 'touch')) this.pointerTarget = null;
+    };
+    this.input.on('pointerup', joyEnd);
+    this.input.on('pointerupoutside', joyEnd);
     this.input.keyboard.on('keydown-SPACE', () => this.placeWard());
+    this.input.keyboard.on('keydown-E', () => this.tryRelight());
     this.input.keyboard.on('keydown-M', () => {
       const m = !this.registry.get('muted');
       this.registry.set('muted', m);
@@ -807,8 +847,54 @@ class PlayScene extends Phaser.Scene {
     }).setDepth(50);
     this.hudScore = txt(this, W - 120, 28, '', 22, '#eef3ff', true).setDepth(50);
     this.hudWard = txt(this, W - 120, 58, '', 18, '#ffd97a').setDepth(50);
-    const wardBtn = button(this, W - 120, 104, 'Ward (Space)', () => this.placeWard(), 190);
-    wardBtn.bg.setDepth(50); wardBtn.t.setDepth(51); wardBtn.zone.setDepth(52);
+    // Big touch Ward button, bottom-right thumb zone (Space still works).
+    const wardX = W - 84, wardY = 452, wardR = 50;
+    this.wardGfx = this.add.graphics().setDepth(70);
+    const drawWard = (pressed) => {
+      this.wardGfx.clear();
+      this.wardGfx.fillStyle(0x2a1c05, pressed ? 0.85 : 0.55);
+      this.wardGfx.fillCircle(wardX, wardY, wardR);
+      this.wardGfx.lineStyle(3, 0xffd97a, 0.9);
+      this.wardGfx.strokeCircle(wardX, wardY, wardR);
+      this.wardGfx.lineStyle(1, 0xffd97a, 0.45);
+      this.wardGfx.strokeCircle(wardX, wardY, wardR - 9);
+    };
+    drawWard(false);
+    txt(this, wardX, wardY - 10, 'WARD', 24, '#ffd97a', true).setDepth(71);
+    txt(this, wardX, wardY + 18, 'Space', 13, '#cfe0ff').setDepth(71);
+    const wardZone = this.add.zone(wardX, wardY, wardR * 2 + 16, wardR * 2 + 16)
+      .setInteractive({ useHandCursor: true }).setDepth(72);
+    wardZone.on('pointerdown', () => { drawWard(true); this.placeWard(); });
+    wardZone.on('pointerup', () => drawWard(false));
+    wardZone.on('pointerout', () => drawWard(false));
+    // LIGHT button (right, above Ward): relighting is a deliberate press,
+    // never automatic on touch. Glows when Slamet stands under a dark ublik.
+    const lightX = W - 84, lightY = 330, lightR = 54;
+    this.lightGfx = this.add.graphics().setDepth(70);
+    this.lightReady = false;
+    this.drawLight = (pressed) => {
+      const ready = this.lightReady;
+      this.lightGfx.clear();
+      this.lightGfx.fillStyle(ready ? 0x6b4205 : 0x2a1c05, pressed ? 0.92 : (ready ? 0.8 : 0.5));
+      this.lightGfx.fillCircle(lightX, lightY, lightR);
+      this.lightGfx.lineStyle(ready ? 4 : 3, ready ? 0xffe9a8 : 0xffd97a, ready ? 1 : 0.75);
+      this.lightGfx.strokeCircle(lightX, lightY, lightR);
+      this.lightGfx.lineStyle(1, 0xffd97a, 0.45);
+      this.lightGfx.strokeCircle(lightX, lightY, lightR - 9);
+    };
+    this.drawLight(false);
+    this.lightLabel = txt(this, lightX, lightY - 11, 'LIGHT', 25, '#ffd97a', true).setDepth(71);
+    txt(this, lightX, lightY + 19, 'E key', 13, '#cfe0ff').setDepth(71);
+    const lightZone = this.add.zone(lightX, lightY, lightR * 2 + 16, lightR * 2 + 16)
+      .setInteractive({ useHandCursor: true }).setDepth(72);
+    lightZone.on('pointerdown', () => { this.drawLight(true); this.tryRelight(); });
+    lightZone.on('pointerup', () => this.drawLight(false));
+    lightZone.on('pointerout', () => this.drawLight(false));
+    // Floating prompt over Slamet when a dark ublik is in reach.
+    this.lightPrompt = txt(this, W / 2, 380, 'Press LIGHT / E', 19, '#ffe9a8', true)
+      .setDepth(71).setAlpha(0);
+    this.tweens.add({ targets: this.lightPrompt, y: '+=6', duration: 520,
+      yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.msg = txt(this, W / 2, 128, '', 32, '#ffd97a', true).setDepth(60).setAlpha(0);
     this.hudStretch = txt(this, 196, 112, '', 15, '#c9b8ff', true).setDepth(50);
 
@@ -816,6 +902,25 @@ class PlayScene extends Phaser.Scene {
     this.showMsg(cfg.chapter, 2200);
     this.villagerSay('calm');
     window.LAST_LANTERN = { scene: this, state: () => this.debugState() };
+  }
+
+  drawJoystick() {
+    if (!this.joyGfx) return;
+    const j = this.joy, g = this.joyGfx;
+    const touch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+    g.clear();
+    if (!touch && !j.active) return; // desktop: hidden, keyboard/drag instead
+    g.fillStyle(0x0a1428, j.active ? 0.5 : 0.34);
+    g.fillCircle(j.baseX, j.baseY, j.r);
+    g.lineStyle(3, 0xffd97a, j.active ? 0.95 : 0.55);
+    g.strokeCircle(j.baseX, j.baseY, j.r);
+    g.lineStyle(1, 0xffd97a, 0.35);
+    g.strokeCircle(j.baseX, j.baseY, j.r * 0.55);
+    const kx = j.baseX + j.dx * j.r * 0.72, ky = j.baseY + j.dy * j.r * 0.72;
+    g.fillStyle(0xffd97a, j.active ? 0.9 : 0.55);
+    g.fillCircle(kx, ky, 27);
+    g.lineStyle(2, 0x2a1c05, 0.8);
+    g.strokeCircle(kx, ky, 27);
   }
 
   debugState() {
@@ -994,6 +1099,32 @@ class PlayScene extends Phaser.Scene {
     this.villagerSay('calm');
   }
 
+  // Manual relight mechanic: Slamet must stand under a dark ublik and
+  // press LIGHT (touch) or E (keyboard). No auto-relight on contact.
+  tryRelight() {
+    if (this.over) return;
+    const radius = this.up.gold ? 86 : 56;
+    const cost = this.up.gold ? 2 : 4;
+    const dark = this.lanterns.filter(l => !l.lit);
+    if (!dark.length) { this.showMsg('All ublik are lit', 900); playSfx(this, 'click', 0.5); return; }
+    dark.sort((a, b) => Math.abs(a.x - this.keeper.x) - Math.abs(b.x - this.keeper.x));
+    const l = dark[0];
+    if (Math.abs(this.keeper.x - l.x) >= radius) {
+      this.showMsg('Too far — stand under the dark ublik', 1100);
+      playSfx(this, 'click', 0.5);
+      // nudge marker on the target lantern
+      const ring = this.add.graphics().setDepth(65);
+      ring.lineStyle(3, 0xffe9a8, 0.95); ring.strokeCircle(l.x, l.y, 30);
+      this.tweens.add({ targets: ring, alpha: 0, duration: 700, onComplete: () => ring.destroy() });
+      return;
+    }
+    if (this.oil <= cost) { this.showMsg('Not enough oil!', 1100); playSfx(this, 'click', 0.5); return; }
+    this.oil -= cost;
+    this.setLantern(l, true); // sfx + particles + score inside
+    this.showMsg('Relit! +50', 800);
+    this.cameras.main.flash(160, 255, 220, 150, false);
+  }
+
   setLantern(l, lit) {
     if (!lit && l.lit) this.nightStats.snuffed++;
     l.lit = lit;
@@ -1081,16 +1212,21 @@ class PlayScene extends Phaser.Scene {
     if (this.keys.D.isDown || this.keys.RIGHT.isDown) vx += 1;
     if (this.keys.W.isDown || this.keys.UP.isDown) vy -= 1;
     if (this.keys.S.isDown || this.keys.DOWN.isDown) vy += 1;
+    let analog = false;
+    if (vx === 0 && vy === 0 && this.joy.active && (this.joy.dx || this.joy.dy)) {
+      vx = this.joy.dx; vy = this.joy.dy; analog = true; // magnitude = speed
+    }
     if (vx === 0 && vy === 0 && this.pointerTarget) {
       const dx = this.pointerTarget.x - this.keeper.x, dy = this.pointerTarget.y - this.keeper.y;
       const d = Math.hypot(dx, dy);
       if (d > 16) { vx = dx / d; vy = dy / d; }
     }
     const len = Math.hypot(vx, vy) || 1;
+    const mag = analog ? Math.min(1, len) : 1;
     // Natural keeper: accelerate / decelerate instead of instant velocity.
     const ease = 1 - Math.exp(-dt * 7);
-    this.keeperVx += ((vx ? vx / len * SPEED : 0) - this.keeperVx) * ease;
-    this.keeperVy += ((vy ? vy / len * SPEED * 0.55 : 0) - this.keeperVy) * ease;
+    this.keeperVx += ((vx ? vx / len * SPEED * mag : 0) - this.keeperVx) * ease;
+    this.keeperVy += ((vy ? vy / len * SPEED * 0.55 * mag : 0) - this.keeperVy) * ease;
     const kSpeed = Math.hypot(this.keeperVx, this.keeperVy);
     const moving = kSpeed > 18;
     this.keeper.setVelocity(this.keeperVx, this.keeperVy);
@@ -1121,17 +1257,20 @@ class PlayScene extends Phaser.Scene {
     this.oil -= dt * burn;
     if (this.oil <= 0) { this.oil = 0; this.endNight(false, 'Your flame died in the dark…'); return; }
 
-    // relight
+    // No auto-relight: flicker only. LIGHT/E press does the relighting;
+    // button glows + prompt shows while a dark ublik is in reach.
     const radius = this.up.gold ? 86 : 56;
-    const cost = this.up.gold ? 2 : 4;
+    let nearDark = null;
     for (const l of this.lanterns) {
       l.flick += dt * 9;
       if (l.lit) l.glow.setAlpha(0.48 + Math.sin(l.flick) * 0.09);
-      if (!l.lit && Math.abs(this.keeper.x - l.x) < radius && this.oil > cost) {
-        this.oil -= cost;
-        this.setLantern(l, true);
-        this.showMsg('Relit! +50', 800);
-      }
+      else if (Math.abs(this.keeper.x - l.x) < radius) nearDark = l;
+    }
+    const ready = !!nearDark;
+    if (ready !== this.lightReady) { this.lightReady = ready; this.drawLight(false); }
+    if (this.lightPrompt) {
+      this.lightPrompt.setAlpha(ready ? 1 : 0);
+      if (ready) this.lightPrompt.x = Phaser.Math.Clamp(this.keeper.x, 90, W - 90);
     }
 
     const unlit = this.lanterns.filter(l => !l.lit).length;

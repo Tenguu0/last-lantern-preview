@@ -1,5 +1,54 @@
-# Last Lantern — preview v10
+# Last Lantern
 
-Preview web Last Lantern v10 (AI Browser Game Jam 6). Tap link Pages, main landscape di HP/desktop.
+Seven nights in an ancient Javanese village. Keep every flame alive until dawn.
 
-Credit: Zulfan Amin Taufiq (Tenguu_0) + muse.ai
+During Suro, the month of watching, you are the new lantern keeper. On ronda
+(night patrol) you relight six small ublik oil lamps hanging by ropes outside the joglo houses; villagers stroll the path and run indoors, shutting their doors, when ghosts approach while tuyul, pocong,
+kuntilanak and genderuwo — figures of Javanese legend — hunt the flames.
+Survive until dawn, choose an upgrade, and watch the village grow with you.
+On the seventh night, Jumat Kliwon, the village walks the Lamporan torch
+procession, praying tolak bala: may misfortune pass us by.
+
+Story is original fiction inspired by documented Javanese traditions
+(Lamporan, malam tirakatan, ronda/kentongan, ublik/dimar lamps); legends are
+labelled as legends in-game. Sources: STORY-SOURCES.md.
+
+## Controls
+- Move: left virtual joystick (touch), drag (mouse), WASD, or arrow keys
+- Relight: stand under a dark hanging ublik and press the LIGHT button
+  (touch, right side) or E key — relighting is never automatic (costs oil)
+- WARD button (touch, right side) / Space: place a protective ward (limited charges)
+- Fullscreen: tap once on touch, the Fullscreen pill, or F key
+- Pick up oil flasks to refill; ghosts steal oil on touch
+- Choose 1 of 3 upgrades after each night (click or keys 1-3)
+- M: mute · Esc: title screen
+
+## Credits
+Created by Zulfan Amin Taufiq (Tenguu_0) + muse.ai. Full credits (makers + tools) are shown in-game
+after the final night-7 cutscene.
+
+## Tech / tools used
+- Phaser 3.90.0 (MIT), Canvas renderer, 960x540, scales to fit, touch friendly
+- Art: painterly raster backgrounds/sprites generated with an image tool,
+  chroma-key cut and resized with PIL/numpy + ffmpeg (no vector game elements)
+- Audio: gamelan-inspired music + SFX synthesized with numpy, encoded OGG
+  with ffmpeg
+- Testing: Zulfan Amin Taufiq (Tenguu_0) + muse.ai
+
+Built for AI Browser Game Jam 6 (itch.io, deadline 4 Jan 2027 11:00 WIB).
+Preview build — not yet submitted.
+
+## v10 (19 Dec 2026)
+Cutscenes reworked: Slamet no longer monologues alone in two comic
+boxes. He talks with Karto, his ronda partner (new generated figure,
+3 expressions), in one shared village scene; the night's ghost appears
+mid-conversation and both react. Dawn cutscenes are the two of them
+retelling the night's real stats. Every day change is covered by a
+black DAY 1-7 title card before that night's cutscene.
+
+## v11 (19 Dec 2026)
+Phone build: canvas truly fills the landscape screen (double-centering bug
+fixed, dynamic viewport height, first touch goes fullscreen + landscape
+lock), left analog virtual joystick moves Slamet, big LIGHT and WARD touch
+buttons on the right. Relighting an ublik is now a deliberate button press
+(LIGHT / E key) while standing under it — no more auto-relight on contact.

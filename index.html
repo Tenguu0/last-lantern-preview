@@ -6,8 +6,14 @@
 <title>Last Lantern</title>
 <style>
   html,body{margin:0;padding:0;background:#060b1a;height:100%;overflow:hidden}
-  #game{width:100vw;height:100vh;display:flex;align-items:center;justify-content:center}
-  canvas{display:block;touch-action:none;box-shadow:0 0 60px rgba(0,0,0,.8)}
+  /* No flex centering here: Phaser Scale.FIT + autoCenter already centers the
+     canvas with margins; flex on top double-centers and shoves it right. */
+  #game{width:100vw;height:100vh;width:100dvw;height:100dvh}
+  canvas{display:block;touch-action:none}
+  #fs{position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:20;
+    background:rgba(10,20,40,.55);color:#ffd97a;border:1px solid rgba(255,217,122,.6);
+    border-radius:999px;padding:5px 14px;font:14px Georgia,serif;cursor:pointer}
+  body:fullscreen #fs{display:none}
   #rotate{display:none;color:#ffd97a;font-family:Georgia,serif;text-align:center;
     position:fixed;inset:0;background:#060b1a;z-index:10;padding:40vh 24px 0;font-size:22px}
   @media (orientation:portrait){#rotate{display:block}#game{display:none}}
@@ -16,14 +22,30 @@
 <body>
 <div id="rotate">Last Lantern is landscape only.<br>Please rotate your device / widen the window.</div>
 <div id="game"></div>
+<button id="fs" type="button">Fullscreen</button>
 <script src="phaser.min.js"></script>
 <script src="game.js"></script>
 <script>
-  // Desktop: F toggles fullscreen (landscape 16:9 stage scales to fit).
+  // Fill the phone screen: first touch (or the Fullscreen pill / F key)
+  // requests fullscreen + landscape lock so browser bars vanish and the
+  // 16:9 stage grows to the full display height.
+  function goFullscreen(){
+    if(document.fullscreenElement)return;
+    var el=document.documentElement;
+    var p=el.requestFullscreen&&el.requestFullscreen();
+    if(p&&p.then)p.then(function(){
+      if(screen.orientation&&screen.orientation.lock)
+        screen.orientation.lock('landscape').catch(function(){});
+    }).catch(function(){});
+  }
+  document.getElementById('fs').addEventListener('click',goFullscreen);
+  addEventListener('pointerdown',function(e){
+    if(e.pointerType==='touch')goFullscreen();
+  },{passive:true});
   addEventListener('keydown',e=>{
     if(e.key==='f'||e.key==='F'){
       if(document.fullscreenElement)document.exitFullscreen();
-      else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();
+      else goFullscreen();
     }
   });
 </script>
