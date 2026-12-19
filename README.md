@@ -61,3 +61,10 @@ forward), or materialising in the centre beside that lantern. A warning
 marker, position label ("middle lantern", "from behind…") and the ghost's
 cue sound play while it materialises (~0.9s), during which it cannot
 snuff a flame or steal oil.
+
+## v13 (19 Dec 2026)
+Ghosts now ATTACK Slamet: touching him hits him (WHAM, knockback, oil
+stolen) and he is dizzy/stunned 2.3s (elite 2.7s, Buto Ijo 3.0s) — orbiting
+stars, DIZZY label and a draining bar above his head, no movement, no
+relight, no ward. Afterwards he is briefly immune (~2.5s, blinking) so
+ghosts cannot stun-lock him.

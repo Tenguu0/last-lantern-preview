@@ -392,7 +392,8 @@ class HowtoScene extends Phaser.Scene {
       'Red elite variants in late nights: faster, tougher, ward-resistant.',
       'Stand under a dark ublik and press LIGHT (E) to relight it (costs oil).',
       'Villagers walk the path; when a ghost nears they run inside and shut the door.',
-      'Pick up oil flasks. Ghosts steal oil if they touch you.',
+      'Pick up oil flasks. Ghosts that touch Slamet HIT him: dizzy 2-3s,',
+      'cannot move or relight — then brief immunity. Keep your distance!',
       'Ward button (right) / Space: place a protective ward.',
       'Dark ublik raise Darkness — at 100% the village falls.',
       'Survive until dawn, then choose an upgrade.',
@@ -682,6 +683,7 @@ class PlayScene extends Phaser.Scene {
     this.wardCooldown = 0;
     this.gongTimer = this.up.gong ? 20 : 9999;
     this.invuln = 0;
+    this.stunT = 0; this.stunDur = 0; this.stunCount = 0;
     this.bubbleTimer = 3;
 
     bgImage(this, 'bg-java');
@@ -763,6 +765,11 @@ class PlayScene extends Phaser.Scene {
     this.keeper.setCollideWorldBounds(true);
     this.keeperGlow = this.add.image(W / 2, 448, 'glow').setScale(1.15).setAlpha(0.6).setDepth(25).setBlendMode('ADD');
     this.facing = 1;
+    // Dizzy stars + stun bar above Slamet's head (ghost attack, v13).
+    this.stunStars = [0,1,2].map(() => txt(this, W/2, 400, '✦', 24, '#ffe36b', true).setDepth(66).setAlpha(0));
+    this.stunGfx = this.add.graphics().setDepth(66);
+    this.stunLabel = txt(this, W/2, 372, 'DIZZY!', 17, '#ffe36b', true).setDepth(66).setAlpha(0);
+    this.stunLabel.setBackgroundColor('rgba(60,8,4,0.85)'); this.stunLabel.setPadding(8,2,8,2);
 
     this.ghosts = [];
     // Ghosts never arrive as a crowd: one at a time early, at most two later,
@@ -936,6 +943,7 @@ class PlayScene extends Phaser.Scene {
         lantern: g.spawnLantern, approach: g.approach })),
       spawnLog: this.spawnLog.slice(),
       ghostQueue: this.ghostQueue.slice(), maxGhosts: this.maxGhosts, threat: Math.round((this._threat||0)*100)/100, nightRate: this.nightRate || 1, kyai: !!this.kyai, kyaiDone: this.kyaiDone,
+      stunT: Math.round(this.stunT*100)/100, stunCount: this.stunCount, invuln: Math.round(this.invuln*100)/100,
       wardCharges: this.wardCharges, up: this.up, nightStats: this.nightStats, houses: this.houses.map(h=>({x:h.x,closed:h.closed,inside:h.inside})), villagers: this.villagers.map(v=>({x:Math.round(v.x),state:v.state})),
     };
   }
@@ -1138,6 +1146,7 @@ class PlayScene extends Phaser.Scene {
   }
 
   placeWard() {
+    if (this.stunT > 0) { this.showMsg('Slamet is dizzy!', 700); return; }
     if (this.over || this.wardCharges <= 0 || this.wardCooldown > 0) return;
     this.wardCharges--;
     this.wardCooldown = 1.2;
@@ -1155,6 +1164,7 @@ class PlayScene extends Phaser.Scene {
   // Manual relight mechanic: Slamet must stand under a dark ublik and
   // press LIGHT (touch) or E (keyboard). No auto-relight on contact.
   tryRelight() {
+    if (this.stunT > 0) { this.showMsg('Slamet is dizzy — cannot relight!', 800); playSfx(this, 'click', 0.5); return; }
     if (this.over) return;
     const radius = this.up.gold ? 86 : 56;
     const cost = this.up.gold ? 2 : 4;
@@ -1260,6 +1270,8 @@ class PlayScene extends Phaser.Scene {
 
     // keeper movement + walk animation
     let vx = 0, vy = 0;
+    const stunned = this.stunT > 0;
+    if (stunned) this.stunT = Math.max(0, this.stunT - dt);
     const SPEED = 275 * (1 + (this.up.speed || 0) * 0.22);
     if (this.keys.A.isDown || this.keys.LEFT.isDown) vx -= 1;
     if (this.keys.D.isDown || this.keys.RIGHT.isDown) vx += 1;
@@ -1269,7 +1281,8 @@ class PlayScene extends Phaser.Scene {
     if (vx === 0 && vy === 0 && this.joy.active && (this.joy.dx || this.joy.dy)) {
       vx = this.joy.dx; vy = this.joy.dy; analog = true; // magnitude = speed
     }
-    if (vx === 0 && vy === 0 && this.pointerTarget) {
+    if (stunned) { vx = 0; vy = 0; }
+    if (vx === 0 && vy === 0 && this.pointerTarget && !stunned) {
       const dx = this.pointerTarget.x - this.keeper.x, dy = this.pointerTarget.y - this.keeper.y;
       const d = Math.hypot(dx, dy);
       if (d > 16) { vx = dx / d; vy = dy / d; }
@@ -1302,8 +1315,31 @@ class PlayScene extends Phaser.Scene {
     this.keeperGlow.setAlpha(0.30 + 0.42 * (this.oil / 100) + Math.sin(time * 0.012) * 0.06);
     if (this.invuln > 0) {
       this.invuln -= dt;
-      this.keeper.setAlpha(Math.sin(time * 0.05) > 0 ? 0.4 : 1);
+      // Blink only during post-stun immunity, not while dizzy.
+      this.keeper.setAlpha(this.stunT > 0 ? 1 : (Math.sin(time * 0.05) > 0 ? 0.4 : 1));
     } else this.keeper.setAlpha(1);
+    // Dizzy presentation: wobbling Slamet, orbiting stars, draining bar.
+    if (this.stunT > 0) {
+      this.keeper.anims.stop(); this.keeper.setTexture('keeper1');
+      this.keeper.setAngle(Math.sin(time * 0.02) * 9);
+      this.keeper.setTint(0xffc9b8);
+      const hx = this.keeper.x, hy = this.keeper.y - 118;
+      this.stunStars.forEach((st, i) => {
+        const a = time * 0.008 + i * (Math.PI * 2 / 3);
+        st.setPosition(hx + Math.cos(a) * 34, hy + Math.sin(a) * 10)
+          .setAlpha(1).setAngle(Math.sin(a) * 40);
+      });
+      this.stunLabel.setPosition(hx, hy - 34).setAlpha(1);
+      const frac = this.stunDur ? this.stunT / this.stunDur : 0;
+      this.stunGfx.clear();
+      this.stunGfx.fillStyle(0x0a1428, 0.85); this.stunGfx.fillRoundedRect(hx - 42, hy + 16, 84, 10, 5);
+      this.stunGfx.fillStyle(0xffe36b, 1); this.stunGfx.fillRoundedRect(hx - 42, hy + 16, 84 * frac, 10, 5);
+      this.stunGfx.lineStyle(1, 0xffd97a, 0.8); this.stunGfx.strokeRoundedRect(hx - 42, hy + 16, 84, 10, 5);
+    } else {
+      this.keeper.clearTint();
+      this.stunStars.forEach(st => st.setAlpha(0));
+      this.stunLabel.setAlpha(0); this.stunGfx.clear();
+    }
 
     // oil burns
     const burn = (cfg.rain ? 1.12 : 0.78) * (1 - (this.up.oil || 0) * 0.35);
@@ -1319,7 +1355,7 @@ class PlayScene extends Phaser.Scene {
       if (l.lit) l.glow.setAlpha(0.48 + Math.sin(l.flick) * 0.09);
       else if (Math.abs(this.keeper.x - l.x) < radius) nearDark = l;
     }
-    const ready = !!nearDark;
+    const ready = !!nearDark && this.stunT <= 0;
     if (ready !== this.lightReady) { this.lightReady = ready; this.drawLight(false); }
     if (this.lightPrompt) {
       this.lightPrompt.setAlpha(ready ? 1 : 0);
@@ -1601,13 +1637,24 @@ class PlayScene extends Phaser.Scene {
         g.shadow.setAlpha((0.38 - air * 0.2) * spawnMul);
       }
       if (g.animKey && spr.anims) spr.anims.timeScale = Phaser.Math.Clamp(spd / 120, 0.35, 1.9);
-      if (distKeeper < 46 && this.invuln <= 0 && g.trapped <= 0 && g.state !== 'leave' && g.state !== 'startle' && g.state !== 'materialize') {
+      if (distKeeper < 46 && this.invuln <= 0 && this.stunT <= 0 && g.trapped <= 0 && g.state !== 'leave' && g.state !== 'startle' && g.state !== 'materialize') {
+        // Ghost ATTACK (Zulfan 19 Dec): touching Slamet hits him — he is
+        // dizzy/stunned for a few seconds (no move, no relight, no ward),
+        // then briefly immune so ghosts cannot stun-lock him.
         this.oil = Math.max(0, this.oil - def.steal);
-        this.invuln = 1.6;
+        this.stunDur = def.boss ? 3.0 : def.elite ? 2.7 : 2.3;
+        this.stunT = this.stunDur;
+        this.stunCount++;
+        this.invuln = this.stunDur + 2.5; // immunity outlasts the stun
+        this.keeperVx = (this.keeper.x >= spr.x ? 1 : -1) * 130; // knockback
+        g.leap = 0.45; // attack lunge
         if (!g.bossStand) { g.state = 'leave'; g.dir = spr.x >= this.keeper.x ? 1 : -1; }
-        playSfx(this, 'hurt');
-        this.cameras.main.shake(140, 0.004);
-        this.showMsg(def.label, 1200);
+        playSfx(this, 'hurt'); playSfx(this, 'cue-' + g.type, 0.8);
+        this.cameras.main.shake(200, 0.006);
+        this.cameras.main.flash(180, 255, 90, 70, false);
+        const hit = txt(this, this.keeper.x, this.keeper.y - 185, 'WHAM!', 30, '#ff8a6b', true).setDepth(67);
+        this.tweens.add({ targets: hit, y: hit.y - 34, alpha: 0, duration: 850, onComplete: () => hit.destroy() });
+        this.showMsg(def.name + ' hit Slamet — dizzy!', 1400);
         this.villagerSay('ghost');
       }
     }
