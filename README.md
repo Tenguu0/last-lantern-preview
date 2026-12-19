@@ -92,3 +92,20 @@ under ghost spawns softened from 0.04 (silence) to 0.55 so the
 backsound stays audible. QC: qc-v15-audio.mjs captures actual Phaser
 volumes; effective mean cue -30.1 dB and hurt -31.1 dB vs music-calm
 -27.7 dB.
+
+## v16 (19 Dec 2026)
+Sleep lock fixed: while Slamet is drowsy OR asleep, EVERYTHING locks
+except tap-tap — joystick, drag, WASD, LIGHT/E, WARD/Space, M and Esc
+are all dead (tapping the LIGHT/WARD buttons counts only as a wake
+tap). Waking takes exactly 15 taps (screen or Enter); there is no
+auto-wake, oil and darkness keep running while he sleeps. Harder
+overall: ghost queues 2/4/5/6/7/8/9, simultaneous cap 1/1/2/2/3/3/4,
+spawn gap 5.5s shrinking to 2.6s, ghost speed x1.0 rising to x1.40,
+oil burns faster (0.88/s, rain 1.24/s), relight costs 5 oil, oil
+flasks refill less and spawn slower, gusts come sooner, wards last
+11s, drowsy spells come more often. Offsets for fairness: darkness
+accumulates slower (0.65/s per dark ublik, elite 0.95) and dawn
+approaches at 58% while hunting (was 45%). QC: qc-v16-sleep-hard.mjs
+(real clicks: keys/buttons dead, 14 taps do not wake, 15th does, no
+auto-wake) and qc-v16-bot.mjs (policy bot wins all 7 nights, min oil
+34, max darkness 31, 0 console errors).
