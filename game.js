@@ -244,9 +244,26 @@ function button(scene, x, y, label, cb, wdt) {
   return { bg, t, zone };
 }
 
+// Audio balance (Zulfan 19 Dec v15): SFX must sit UNDER the gamelan
+// backsound, never over it. Measured with ffmpeg volumedetect: ghost cues
+// peak at ~-0.5 dB / mean ~-18 dB in the raw files, while music-calm at
+// volume 0.55 sits at mean ~-27.7 dB — cues at the old 0.9-1.0 call-site
+// volumes were ~9 dB louder than the music. Every SFX now passes through
+// a per-key trim here, so no call site can overpower the backsound:
+// ghost cues x0.28 (spawn 0.9 -> 0.25, elite 1.0 -> 0.28, attack 0.8 ->
+// 0.22), hurt (Slamet dizzy) x0.5, gong/laugh x0.3, clear/lose x0.45,
+// gust x0.5, the rest (LIGHT relight, WARD, click/tap, oil, snuff, hop,
+// steps, giggle) x0.7.
+const SFX_TRIM = {
+  hurt: 0.5, gong: 0.3, laugh: 0.3, clear: 0.45, lose: 0.45, gust: 0.5,
+};
+function sfxVolume(key, vol) {
+  const trim = key.startsWith('cue-') ? 0.28 : (SFX_TRIM[key] == null ? 0.7 : SFX_TRIM[key]);
+  return (vol == null ? 0.8 : vol) * trim;
+}
 function playSfx(scene, key, vol) {
   if (scene.registry.get('muted')) return;
-  try { scene.sound.play(key, { volume: vol == null ? 0.8 : vol }); } catch (e) { /* audio locked */ }
+  try { scene.sound.play(key, { volume: sfxVolume(key, vol) }); } catch (e) { /* audio locked */ }
 }
 function startMusic(scene) {
   // Two synced 24s gamelan loops crossfade: calm slendro <-> tense pelog.
@@ -267,9 +284,10 @@ function setThreat(scene, target, dt) {
   scene._threat = next;
   if (!scene._calm) return;
   try {
-    // Silence cut: music drops out under the ghost's riser, then the hit
-    // lands and the gamelan returns at a faster, panicked tempo.
-    const duck = (scene._duckUntil && Date.now() < scene._duckUntil) ? 0.04 : 1;
+    // Gentle duck only (v15): the old 0.04 silence cut killed the
+    // backsound under every ghost cue, making the SFX feel huge.
+    // Music now dips to 0.55 briefly and stays clearly audible.
+    const duck = (scene._duckUntil && Date.now() < scene._duckUntil) ? 0.55 : 1;
     scene._calm.setVolume((0.55 * (1 - next) + 0.08 * next) * duck);
     scene._calm.setRate(1 + next * 0.10);
     if (scene._tense) {

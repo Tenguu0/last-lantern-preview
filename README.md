@@ -81,3 +81,14 @@ screen with Zzz and a TAP! TAP! TAP! prompt; tap the screen (outside the
 joystick zone) or press Enter 5-8 times within ~5s to wake him, or he
 falls asleep for ~2.6s, unguarded. Deeper nights and more hunting ghosts
 make drowsy spells more frequent.
+
+## v15 (19 Dec 2026)
+Audio balance: ghost cues and Slamet's dizzy/hurt SFX no longer overpower
+the gamelan backsound. Every SFX passes through a per-key trim in
+playSfx (ghost cues x0.28: spawn 0.9->0.25, elite 1.0->0.28, attack
+0.8->0.22; hurt x0.5: 0.8->0.40; gong/laugh x0.3; clear/lose x0.45;
+gust x0.5; LIGHT/WARD/tap/oil/snuff/steps x0.7), and the music duck
+under ghost spawns softened from 0.04 (silence) to 0.55 so the
+backsound stays audible. QC: qc-v15-audio.mjs captures actual Phaser
+volumes; effective mean cue -30.1 dB and hurt -31.1 dB vs music-calm
+-27.7 dB.
