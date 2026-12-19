@@ -52,3 +52,12 @@ fixed, dynamic viewport height, first touch goes fullscreen + landscape
 lock), left analog virtual joystick moves Slamet, big LIGHT and WARD touch
 buttons on the right. Relighting an ublik is now a deliberate button press
 (LIGHT / E key) while standing under it — no more auto-relight on contact.
+
+## v12 (19 Dec 2026)
+Ghost spawns are fully random: no more right-left alternation. Each ghost
+picks a random lit ublik (middle included) and arrives from a random
+direction — left, right, from behind the rope (smaller/higher, walking
+forward), or materialising in the centre beside that lantern. A warning
+marker, position label ("middle lantern", "from behind…") and the ghost's
+cue sound play while it materialises (~0.9s), during which it cannot
+snuff a flame or steal oil.

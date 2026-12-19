@@ -385,7 +385,7 @@ class HowtoScene extends Phaser.Scene {
       'Move: left joystick (touch), drag, WASD, or arrow keys.',
       'Six small ublik hang on drop ropes from a long rope tied pole-to-pole',
       'between the two corner houses, which face each other.',
-      'Ghosts come one or two at a time, hunting the ublik flames.',
+      'Ghosts appear at a RANDOM ublik — left, right, behind or centre.',
       'Tuyul runs, pocong hops, genderuwo walks, kuntilanak flies.',
       'Calm gamelan turns tense when a ghost appears.',
       'While a ghost hunts, the night itself stretches longer.',
@@ -770,7 +770,7 @@ class PlayScene extends Phaser.Scene {
     this.ghostQueue = cfg.ghosts.slice();
     this.maxGhosts = this.night < 2 ? 1 : 2;
     this.spawnTimer = 2.2;
-    this.spawnSide = 0;
+    this.spawnLog = []; // {type, lantern, approach} — random-spawn audit/QC
     this.keeperVx = 0; this.keeperVy = 0; this.keeperPhase = 0;
     // Pak Kyai: rare random help (NOT every night), guaranteed only on
     // night 7 near dawn to defeat Buto Ijo.
@@ -931,12 +931,17 @@ class PlayScene extends Phaser.Scene {
       keeper: { x: Math.round(this.keeper.x), y: Math.round(this.keeper.y) },
       lanterns: this.lanterns.map(l => ({ x: Math.round(l.x), lit: l.lit })),
       oils: this.oils.map(o => ({ x: Math.round(o.x), y: Math.round(o.y) })),
-      ghosts: this.ghosts.map(g => g.type), ghostQueue: this.ghostQueue.slice(), maxGhosts: this.maxGhosts, threat: Math.round((this._threat||0)*100)/100, nightRate: this.nightRate || 1, kyai: !!this.kyai, kyaiDone: this.kyaiDone,
+      ghosts: this.ghosts.map(g => g.type),
+      ghostDetail: this.ghosts.map(g => ({ type: g.type, x: Math.round(g.spr.x), state: g.state,
+        lantern: g.spawnLantern, approach: g.approach })),
+      spawnLog: this.spawnLog.slice(),
+      ghostQueue: this.ghostQueue.slice(), maxGhosts: this.maxGhosts, threat: Math.round((this._threat||0)*100)/100, nightRate: this.nightRate || 1, kyai: !!this.kyai, kyaiDone: this.kyaiDone,
       wardCharges: this.wardCharges, up: this.up, nightStats: this.nightStats, houses: this.houses.map(h=>({x:h.x,closed:h.closed,inside:h.inside})), villagers: this.villagers.map(v=>({x:Math.round(v.x),state:v.state})),
     };
   }
 
   showMsg(s, dur) {
+    this.tweens.killTweensOf(this.msg);
     this.msg.setText(s).setAlpha(1).setScale(0.85);
     this.tweens.add({ targets: this.msg, scale: 1, duration: 220, ease: 'Back.easeOut' });
     this.tweens.add({ targets: this.msg, alpha: 0, delay: dur || 1400, duration: 500 });
@@ -951,30 +956,78 @@ class PlayScene extends Phaser.Scene {
     this.tweens.add({ targets: v.bubble, alpha: 0, delay: 2600, duration: 600 });
   }
 
-  spawnGhost(type, i) {
+  spawnGhost(type) {
     const def = GHOSTS[type];
     if (!this.nightStats.ghostsSeen.includes(type)) this.nightStats.ghostsSeen.push(type);
     this.nightStats.ghostVisits++;
-    const fromLeft = i % 2 === 0;
+    // RANDOM spawn (Zulfan 19 Dec): no more right-left-right alternation.
+    // The ghost picks a RANDOM lit ublik (any of the six, middle included,
+    // avoiding the other ghost's target when possible) and arrives from a
+    // RANDOM direction: from the left, from the right, from BEHIND the
+    // rope (smaller, higher, walks forward), or materialising in the
+    // CENTRE right beside that lantern.
+    const taken = this.ghosts.filter(o => o.target).map(o => o.target);
+    let pool = this.lanterns.filter(l => l.lit && !taken.includes(l));
+    if (!pool.length) pool = this.lanterns.filter(l => l.lit);
+    if (!pool.length) pool = this.lanterns.slice();
+    const target = Phaser.Utils.Array.GetRandom(pool);
+    const lanternIdx = this.lanterns.indexOf(target);
+    const approach = Phaser.Utils.Array.GetRandom(['left', 'right', 'back', 'center']);
     const animKey = def.mode === 'run' ? 'tuyul-run' : def.mode === 'hop' ? 'pocong-hop' : def.mode === 'fly' && type.includes('kuntilanak') ? 'kunti-fly' : null;
-    const margin = 60 + def.scale * 130;
-    const spr = this.physics.add.sprite(fromLeft ? -margin : W + margin, def.lane, animKey ? animKey + '0' : type)
-      .setOrigin(0.5, 1).setScale(def.scale).setDepth(13)
-      .setAlpha(def.boss || def.scale >= 0.7 ? 0.78 : 0.90); // big ghosts translucent so Slamet/ublik stay clear
+    let sx, dir, spawnYOff = 0, spawnScale = 1;
+    if (approach === 'left') {
+      sx = target.x - Phaser.Math.Between(175, 255); dir = 1;
+    } else if (approach === 'right') {
+      sx = target.x + Phaser.Math.Between(175, 255); dir = -1;
+    } else if (approach === 'back') {
+      sx = target.x + Phaser.Math.Between(-42, 42);
+      dir = this.keeper.x >= sx ? 1 : -1;
+      spawnYOff = -112; spawnScale = 0.44; // far behind the rope, walks in
+    } else { // center: materialises beside the lantern itself
+      sx = target.x + (Math.random() < 0.5 ? -1 : 1) * Phaser.Math.Between(52, 76);
+      dir = target.x >= sx ? 1 : -1;
+      spawnYOff = -26; spawnScale = 0.35;
+    }
+    sx = Phaser.Math.Clamp(sx, -50, W + 50);
+    const baseAlpha = def.boss || def.scale >= 0.7 ? 0.78 : 0.90;
+    const spr = this.physics.add.sprite(sx, def.lane + spawnYOff, animKey ? animKey + '0' : type)
+      .setOrigin(0.5, 1).setScale(def.scale * spawnScale)
+      .setDepth(approach === 'back' ? 9 : 13)
+      .setAlpha(0); // fades in during the warning window, never pops
     if (animKey) spr.play(animKey);
     if (def.elite && animKey) spr.setTint(0xff9a8a);
     const shadow = this.add.image(spr.x, def.mode === 'fly' ? 520 : def.lane + 4, 'dot')
-      .setTint(0x000000).setAlpha(0.38).setScale(1.2 + def.scale * 2.6, 0.55).setDepth(4);
+      .setTint(0x000000).setAlpha(0).setScale(1.2 + def.scale * 2.6, 0.55).setDepth(4);
     this.ghosts.push({
-      type, def, spr, shadow, animKey, target: null, retarget: 0, vx: 0, state: 'enter', windup: 0,
-      wob: Math.random() * 10, flee: 0, trapped: 0, hopT: 0, phase: Math.random() * 9, dir: fromLeft ? 1 : -1, leap: 0, snuffCd: 0, wardHits: 0, wardHitCd: 0, cueTimer: 4 + Math.random() * 3, stepSide: 0,
+      type, def, spr, shadow, animKey, target, retarget: 4, vx: 0,
+      state: 'materialize', spawnT: 0, spawnDur: def.boss ? 1.15 : 0.9,
+      spawnYOff, spawnScale, baseAlpha, approach, spawnLantern: lanternIdx,
+      windup: 0, wob: Math.random() * 10, flee: 0, trapped: 0, hopT: 0,
+      phase: Math.random() * 9, dir, leap: 0, snuffCd: 0, wardHits: 0,
+      wardHitCd: 0, cueTimer: 4 + Math.random() * 3, stepSide: 0,
     });
-    // Each ghost announces itself: silence cut + riser + stinger cue.
+    this.spawnLog.push({ type, lantern: lanternIdx, approach });
+    // Fair warning: marker + label on the threatened lantern and the
+    // ghost's own cue sound, while it is still materialising and cannot
+    // snuff or steal yet. Position word tells the player where to run.
+    const where = lanternIdx <= 1 ? 'left' : lanternIdx >= 4 ? 'right' : 'middle';
+    const how = approach === 'back' ? 'from behind the ' + where + ' lanterns'
+      : approach === 'center' ? 'at the ' + where + ' lantern'
+      : 'from the ' + approach + ', toward the ' + where + ' lantern';
+    const mark = this.add.image(target.x, target.y, 'glow')
+      .setScale(1.5).setAlpha(0.95).setTint(0xff7a6b).setDepth(58).setBlendMode('ADD');
+    const ring = this.add.graphics().setDepth(58);
+    ring.lineStyle(4, 0xff5a4a, 0.95); ring.strokeCircle(target.x, target.y, 34);
+    ring.lineStyle(2, 0xffdf6b, 0.9); ring.strokeCircle(target.x, target.y, 44);
+    const markTxt = txt(this, target.x, target.y - 66, '!', 40, '#ffdf6b', true).setDepth(59);
+    markTxt.setBackgroundColor('rgba(60,8,4,0.85)'); markTxt.setPadding(10, 2, 10, 2);
+    this.tweens.add({ targets: [mark, ring, markTxt], alpha: 0,
+      delay: 550, duration: 600, ease: 'Sine.easeOut',
+      onComplete: () => { mark.destroy(); ring.destroy(); markTxt.destroy(); } });
     this._duckUntil = Date.now() + 950;
     playSfx(this, 'cue-' + type, def.elite ? 1.0 : 0.9);
-    this.showMsg(def.name + ' is coming…', 1100);
+    this.showMsg(def.name + ' ' + how + '!', 1250);
   }
-
 
   spawnKyai(finale) {
     if (this.kyai || this.kyaiDone) return;
@@ -1198,7 +1251,7 @@ class PlayScene extends Phaser.Scene {
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0 && !this.kyai && this.ghosts.length < this.maxGhosts && this.ghostQueue.length) {
       const type = this.ghostQueue.shift();
-      this.spawnGhost(type, this.spawnSide++);
+      this.spawnGhost(type);
       this.spawnTimer = this.maxGhosts > 1 && this.ghosts.length < this.maxGhosts ? 7 : 5;
     }
     this.updateKyai(dt);
@@ -1336,7 +1389,6 @@ class PlayScene extends Phaser.Scene {
           v.home.img.setTexture('house-side-closed'); v.home.img.setFlipX(v.home.flip);
           v.img.setVisible(false); v.bubble.setAlpha(0);
           playSfx(this, 'click', 0.5);
-          this.showMsg('The villagers shut their doors!', 900);
         }
       } else if (v.state === 'inside') {
         const danger = this.ghosts.some(g => g.state !== 'leave');
@@ -1445,6 +1497,16 @@ class PlayScene extends Phaser.Scene {
             if (g.bossStand) { g.state = 'hunt'; } // Buto stands until Pak Kyai prays
             else { g.state = 'leave'; g.dir = spr.x >= W / 2 ? 1 : -1; }
           }
+        } else if (g.state === 'materialize') {
+          // Warning window: fades/scales in at its random lantern and
+          // drifts toward it, but cannot snuff or steal yet.
+          g.spawnT += dt;
+          if (g.target) {
+            const dx = g.target.x - spr.x;
+            g.dir = dx >= 0 ? 1 : -1;
+            wantVx = Math.abs(dx) > 30 ? g.dir * def.speed * 0.45 : 0;
+          }
+          if (g.spawnT >= g.spawnDur) { g.state = 'hunt'; spr.setDepth(13); }
         } else {
           g.state = 'hunt';
           if (!g.target || !g.target.lit || g.retarget <= 0) {
@@ -1515,9 +1577,20 @@ class PlayScene extends Phaser.Scene {
         spr.setAngle(Phaser.Math.Clamp(vx * 0.045, -9, 9) + Math.sin(g.wob * 0.6) * 3.5);
       }
       if (g.leap > 0) { g.leap -= dt; yOff -= Math.sin(Math.PI * Math.max(0, g.leap) / 0.5) * 74; }
+      // Materialise interpolation: behind = higher+smaller walking forward,
+      // centre = grows out of the dark beside its lantern, sides fade in.
+      let spawnMul = 1;
+      if (g.state === 'materialize') {
+        const p = Phaser.Math.Clamp(g.spawnT / g.spawnDur, 0, 1);
+        const e = 1 - Math.pow(1 - p, 2);
+        yOff += g.spawnYOff * (1 - e);
+        spawnMul = g.spawnScale + (1 - g.spawnScale) * e;
+        spr.setAlpha(g.baseAlpha * e);
+        if (g.shadow) g.shadow.setAlpha(0.38 * e);
+      } else if (g.baseAlpha != null) spr.setAlpha(g.baseAlpha);
       spr.x = Phaser.Math.Clamp(spr.x + vx * dt, -80, W + 80);
       spr.y = def.lane + yOff - (g.flyUp || 0);
-      spr.setScale(def.scale, def.scale * squash);
+      spr.setScale(def.scale * spawnMul, def.scale * squash * spawnMul);
       spr.setFlipX(g.dir < 0);
       spr.setVelocity(0, 0);
       // Grounding shadow shrinks/fades with height; cycle speed follows velocity
@@ -1525,10 +1598,10 @@ class PlayScene extends Phaser.Scene {
         const air = Phaser.Math.Clamp(-yOff / 90, 0, 1);
         g.shadow.x = spr.x;
         g.shadow.setScale(2.6 - air * 1.1, 0.55 - air * 0.2);
-        g.shadow.setAlpha(0.38 - air * 0.2);
+        g.shadow.setAlpha((0.38 - air * 0.2) * spawnMul);
       }
       if (g.animKey && spr.anims) spr.anims.timeScale = Phaser.Math.Clamp(spd / 120, 0.35, 1.9);
-      if (distKeeper < 46 && this.invuln <= 0 && g.trapped <= 0 && g.state !== 'leave' && g.state !== 'startle') {
+      if (distKeeper < 46 && this.invuln <= 0 && g.trapped <= 0 && g.state !== 'leave' && g.state !== 'startle' && g.state !== 'materialize') {
         this.oil = Math.max(0, this.oil - def.steal);
         this.invuln = 1.6;
         if (!g.bossStand) { g.state = 'leave'; g.dir = spr.x >= this.keeper.x ? 1 : -1; }
