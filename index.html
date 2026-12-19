@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Last Lantern</title>
+<style>
+  html,body{margin:0;padding:0;background:#060b1a;height:100%;overflow:hidden}
+  #game{width:100vw;height:100vh;display:flex;align-items:center;justify-content:center}
+  canvas{display:block;touch-action:none;box-shadow:0 0 60px rgba(0,0,0,.8)}
+  #rotate{display:none;color:#ffd97a;font-family:Georgia,serif;text-align:center;
+    position:fixed;inset:0;background:#060b1a;z-index:10;padding:40vh 24px 0;font-size:22px}
+  @media (orientation:portrait){#rotate{display:block}#game{display:none}}
+</style>
+</head>
+<body>
+<div id="rotate">Last Lantern is landscape only.<br>Please rotate your device / widen the window.</div>
+<div id="game"></div>
+<script src="phaser.min.js"></script>
+<script src="game.js"></script>
+<script>
+  // Desktop: F toggles fullscreen (landscape 16:9 stage scales to fit).
+  addEventListener('keydown',e=>{
+    if(e.key==='f'||e.key==='F'){
+      if(document.fullscreenElement)document.exitFullscreen();
+      else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();
+    }
+  });
+</script>
+</body>
+</html>
