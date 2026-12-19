@@ -29,19 +29,19 @@ const GHOSTS = {
 };
 
 const NIGHTS = [
-  { lanterns: 6, ghosts: ['tuyul'], dawn: 80, gustEvery: 0, rain: false,
+  { lanterns: 6, ghosts: ['tuyul'], maxGhosts: 1, spawnGap: 6.5, dawn: 80, gustEvery: 0, rain: false,
     chapter: "Night 1 \u2014 The First Ronda", story: "Suro has come, the month when our village keeps malam tirakatan \u2014 staying awake to guard against misfortune. Grandfather shows you six small ublik oil lamps hanging on drop ropes from one long rope tied pole-to-pole between the two corner joglo houses. 'A lit house is a guarded house,' he says. Then something small giggles by the banyan tree\u2026 a tuyul, legend says, stealing whatever shines." },
-  { lanterns: 6, ghosts: ['tuyul', 'pocong'], dawn: 90, gustEvery: 15, rain: false,
+  { lanterns: 6, ghosts: ['tuyul', 'pocong', 'tuyul'], maxGhosts: 1, spawnGap: 5.5, dawn: 90, gustEvery: 15, rain: false,
     chapter: "Night 2 \u2014 The Hopping Shroud", story: "The kentongan drum beats twice: all is safe. But a white shape hops between the joglo houses. Legend says a pocong is a soul whose shroud ties were never loosened. It does not want your life \u2014 only to be remembered. Keep the hanging ublik lit so it can find its way past." },
-  { lanterns: 6, ghosts: ['kuntilanak', 'tuyul'], dawn: 100, gustEvery: 13, rain: false,
+  { lanterns: 6, ghosts: ['kuntilanak', 'tuyul', 'kuntilanak'], maxGhosts: 2, spawnGap: 5, dawn: 100, gustEvery: 13, rain: false,
     chapter: "Night 3 \u2014 Laughter Over the Fields", story: "A laugh rings over the rice fields, far away, then suddenly near. Kuntilanak, the woman in white of legend, is said to laugh like that. Mother leaves flowers and incense by the door \u2014 a small tolak bala, a warding prayer. Your hanging ublik must answer her darkness." },
-  { lanterns: 6, ghosts: ['pocong', 'kuntilanak'], dawn: 110, gustEvery: 12, rain: true,
+  { lanterns: 6, ghosts: ['pocong', 'kuntilanak', 'pocong', 'kuntilanak'], maxGhosts: 2, spawnGap: 4.5, dawn: 110, gustEvery: 12, rain: true,
     chapter: "Night 4 \u2014 Rain on the Damar", story: "Rain hisses on every flame, as it did in the old stories of ublik lamps before electricity. The villagers huddle under the joglo roofs and watch your light move through the storm. If the damar dies tonight, the whole village feels it." },
-  { lanterns: 6, ghosts: ['genderuwo-ganas', 'tuyul', 'spirit'], dawn: 120, gustEvery: 11, rain: false,
+  { lanterns: 6, ghosts: ['genderuwo-ganas', 'tuyul', 'spirit', 'tuyul', 'spirit'], maxGhosts: 2, spawnGap: 4, dawn: 120, gustEvery: 11, rain: false,
     chapter: "Night 5 \u2014 Beneath the Banyan", story: "The great banyan is older than the village. Legend says genderuwo, the huge hairy spirit, dwells in such trees and avoids houses that are lit and lived in. Tonight the fierce one stirs — elders call it genderuwo ganas, red-eyed and far stronger than its kin. Sound the gong, raise the wards, and do not let a single room of the village go dark." },
-  { lanterns: 6, ghosts: ['kuntilanak-merah', 'pocong', 'tuyul-hitam'], dawn: 135, gustEvery: 10, rain: true,
+  { lanterns: 6, ghosts: ['kuntilanak-merah', 'pocong', 'tuyul-hitam', 'pocong', 'kuntilanak-merah', 'tuyul-hitam'], maxGhosts: 3, spawnGap: 3.5, dawn: 135, gustEvery: 10, rain: true,
     chapter: "Night 6 \u2014 The Eve of Jumat Kliwon", story: "Tomorrow is Jumat Kliwon, the night our elders treat with the greatest caution \u2014 extra lamps are lit, and no one walks alone. Legend warns of the red ones: kuntilanak merah, said to be born of vengeance and far more aggressive than the white, and the black-headed tuyul. The storm is rising and every spirit of the village seems awake at once. Hold on. Dawn is your only ally." },
-  { lanterns: 6, ghosts: ['buto-ijo', 'kuntilanak-merah', 'pocong-merah', 'tuyul-hitam'], dawn: 150, gustEvery: 9, rain: true,
+  { lanterns: 6, ghosts: ['buto-ijo', 'kuntilanak-merah', 'pocong-merah', 'tuyul-hitam', 'kuntilanak-merah', 'pocong-merah', 'tuyul-hitam'], maxGhosts: 3, spawnGap: 3, dawn: 150, gustEvery: 9, rain: true,
     chapter: "Night 7 \u2014 Lamporan", story: "Jumat Kliwon in Suro. Tonight the village walks the Lamporan: every family circles the village carrying obor torches, praying tolak bala \u2014 that misfortune pass us by. But first, keeper, the six hanging ublik must burn until the procession begins. Tonight every red legend comes at once — kuntilanak merah, pocong merah the vengeful leader of pocong, tuyul kepala hitam — and the ground itself trembles: Buto Ijo, the green giant of the Timun Mas legend, is coming for the village. Wards barely slow them. This is the longest night." },
 ];
 
@@ -389,12 +389,15 @@ class HowtoScene extends Phaser.Scene {
       'Tuyul runs, pocong hops, genderuwo walks, kuntilanak flies.',
       'Calm gamelan turns tense when a ghost appears.',
       'While a ghost hunts, the night itself stretches longer.',
+      'Each night brings MORE ghosts at once — up to three hunting together.',
       'Red elite variants in late nights: faster, tougher, ward-resistant.',
       'Stand under a dark ublik and press LIGHT (E) to relight it (costs oil).',
       'Villagers walk the path; when a ghost nears they run inside and shut the door.',
       'Pick up oil flasks. Ghosts that touch Slamet HIT him: dizzy 2-3s,',
       'cannot move or relight — then brief immunity. Keep your distance!',
       'Ward button (right) / Space: place a protective ward.',
+      'Sometimes Slamet gets sleepy and the screen darkens — TAP-TAP',
+      'the screen (or Enter) to wake him before his eyes shut!',
       'Dark ublik raise Darkness — at 100% the village falls.',
       'Survive until dawn, then choose an upgrade.',
       'The village grows with you across seven nights.',
@@ -684,6 +687,14 @@ class PlayScene extends Phaser.Scene {
     this.gongTimer = this.up.gong ? 20 : 9999;
     this.invuln = 0;
     this.stunT = 0; this.stunDur = 0; this.stunCount = 0;
+    // Sleepiness (Zulfan 19 Dec v14): sometimes Slamet gets drowsy, the
+    // screen darkens (vignette closes in) and the player must TAP-TAP to
+    // wake him. Deeper nights + more ghosts hunting = more often.
+    this.sleepState = 'awake'; // awake | drowsy | asleep
+    this.sleepP = 0;           // 0 clear .. 1 eyes shut
+    this.sleepTaps = 0; this.sleepNeed = 6;
+    this.sleepTimer = this.nextSleepDelay(true);
+    this.sleepCount = 0; this.sleptCount = 0;
     this.bubbleTimer = 3;
 
     bgImage(this, 'bg-java');
@@ -770,12 +781,37 @@ class PlayScene extends Phaser.Scene {
     this.stunGfx = this.add.graphics().setDepth(66);
     this.stunLabel = txt(this, W/2, 372, 'DIZZY!', 17, '#ffe36b', true).setDepth(66).setAlpha(0);
     this.stunLabel.setBackgroundColor('rgba(60,8,4,0.85)'); this.stunLabel.setPadding(8,2,8,2);
+    // Sleep vignette: radial-gradient canvas texture, transparent centre
+    // closing to black edges; alpha/scale driven by sleepP in update.
+    if (!this.textures.exists('sleep-vignette')) {
+      const ct = this.textures.createCanvas('sleep-vignette', W, H);
+      const cx = ct.getContext();
+      const grad = cx.createRadialGradient(W/2, H/2, H*0.18, W/2, H/2, H*0.78);
+      grad.addColorStop(0, 'rgba(2,4,16,0)');
+      grad.addColorStop(0.55, 'rgba(2,4,16,0.55)');
+      grad.addColorStop(1, 'rgba(1,2,10,0.98)');
+      cx.fillStyle = grad; cx.fillRect(0, 0, W, H); ct.refresh();
+    }
+    this.sleepVignette = this.add.image(W/2, H/2, 'sleep-vignette')
+      .setDepth(64).setAlpha(0).setScale(1.25);
+    this.sleepPrompt = txt(this, W/2, 196, 'TAP! TAP! TAP!', 42, '#ffe36b', true)
+      .setDepth(68).setAlpha(0);
+    this.sleepPrompt.setBackgroundColor('rgba(10,16,44,0.88)');
+    this.sleepPrompt.setPadding(16, 6, 16, 6);
+    this.sleepSub = txt(this, W/2, 240, 'Slamet is falling asleep — tap the screen!', 19, '#cfe0ff')
+      .setDepth(68).setAlpha(0);
+    this.sleepZzz = txt(this, W/2, 380, 'Z z z', 30, '#aebfff', true).setDepth(68).setAlpha(0);
+    this.sleepGfx = this.add.graphics().setDepth(68);
 
     this.ghosts = [];
-    // Ghosts never arrive as a crowd: one at a time early, at most two later,
-    // each focused on snuffing ublik, then retreating before the next comes.
+    // More ghosts every night (Zulfan 19 Dec v14): the queue grows
+    // 1->3->3->4->5->6->7, simultaneous cap 1,1,2,2,2,3,3 and the gap
+    // between spawns shrinks 6.5s->3s. Fairness stays: every spawn still
+    // warns (ring + '!' + label + cue) while materialising, and post-stun
+    // immunity prevents stun-lock even with three hunters out.
     this.ghostQueue = cfg.ghosts.slice();
-    this.maxGhosts = this.night < 2 ? 1 : 2;
+    this.maxGhosts = cfg.maxGhosts || 1;
+    this.spawnGap = cfg.spawnGap || 5;
     this.spawnTimer = 2.2;
     this.spawnLog = []; // {type, lantern, approach} — random-spawn audit/QC
     this.keeperVx = 0; this.keeperVy = 0; this.keeperPhase = 0;
@@ -798,6 +834,9 @@ class PlayScene extends Phaser.Scene {
     this.drawJoystick();
     this.input.on('pointerdown', p => {
       startMusic(this);
+      // Wake-up taps: anywhere except the joystick thumb zone (left-bottom),
+      // so tapping never fights movement. Buttons still work as taps too.
+      if (this.sleepState === 'drowsy' && !(p.x < W * 0.45 && p.y > 300)) this.wakeTap();
       if (p.wasTouch || p.pointerType === 'touch') {
         if (p.x < W * 0.45 && p.y > 240 && !this.joy.active) {
           this.joy.active = true; this.joy.id = p.id;
@@ -838,6 +877,7 @@ class PlayScene extends Phaser.Scene {
     this.input.on('pointerupoutside', joyEnd);
     this.input.keyboard.on('keydown-SPACE', () => this.placeWard());
     this.input.keyboard.on('keydown-E', () => this.tryRelight());
+    this.input.keyboard.on('keydown-ENTER', () => { if (this.sleepState === 'drowsy') this.wakeTap(); });
     this.input.keyboard.on('keydown-M', () => {
       const m = !this.registry.get('muted');
       this.registry.set('muted', m);
@@ -942,8 +982,8 @@ class PlayScene extends Phaser.Scene {
       ghostDetail: this.ghosts.map(g => ({ type: g.type, x: Math.round(g.spr.x), state: g.state,
         lantern: g.spawnLantern, approach: g.approach })),
       spawnLog: this.spawnLog.slice(),
-      ghostQueue: this.ghostQueue.slice(), maxGhosts: this.maxGhosts, threat: Math.round((this._threat||0)*100)/100, nightRate: this.nightRate || 1, kyai: !!this.kyai, kyaiDone: this.kyaiDone,
-      stunT: Math.round(this.stunT*100)/100, stunCount: this.stunCount, invuln: Math.round(this.invuln*100)/100,
+      ghostQueue: this.ghostQueue.slice(), maxGhosts: this.maxGhosts, spawnGap: this.spawnGap, threat: Math.round((this._threat||0)*100)/100, nightRate: this.nightRate || 1, kyai: !!this.kyai, kyaiDone: this.kyaiDone,
+      stunT: Math.round(this.stunT*100)/100, stunCount: this.stunCount, sleepState: this.sleepState, sleepP: Math.round(this.sleepP*100)/100, sleepTaps: this.sleepTaps, sleepNeed: this.sleepNeed, sleepTimer: Math.round(this.sleepTimer*10)/10, sleepCount: this.sleepCount, sleptCount: this.sleptCount, invuln: Math.round(this.invuln*100)/100,
       wardCharges: this.wardCharges, up: this.up, nightStats: this.nightStats, houses: this.houses.map(h=>({x:h.x,closed:h.closed,inside:h.inside})), villagers: this.villagers.map(v=>({x:Math.round(v.x),state:v.state})),
     };
   }
@@ -1145,7 +1185,86 @@ class PlayScene extends Phaser.Scene {
     this.oils.push(img);
   }
 
+  nextSleepDelay(first) {
+    // Seconds until the next drowsy spell: deeper night = sooner, and
+    // each ghost currently hunting shaves a little more off.
+    const base = [[30, 40], [26, 35], [23, 31], [20, 28], [17, 24], [15, 21], [13, 19]][this.night] || [20, 28];
+    const hunting = this.ghosts ? this.ghosts.filter(g => g.state !== 'leave').length : 0;
+    return Math.max(9, Phaser.Math.Between(base[0], base[1]) - hunting * 1.5 + (first ? 8 : 0));
+  }
+
+  wakeTap() {
+    if (this.sleepState !== 'drowsy') return;
+    this.sleepTaps++;
+    this.sleepP = Math.max(0, this.sleepP - 0.20);
+    playSfx(this, 'click', 0.7);
+    this.cameras.main.flash(70, 255, 240, 190, false);
+    if (this.sleepTaps >= this.sleepNeed || this.sleepP <= 0) {
+      this.sleepState = 'awake'; this.sleepP = 0; this.sleepTaps = 0;
+      this.sleepTimer = this.nextSleepDelay(false);
+      this.showMsg('Slamet jolts awake!', 1100);
+      playSfx(this, 'gong', 0.35);
+    }
+  }
+
+  updateSleep(dt, time) {
+    if (this.over) return;
+    if (this.sleepState === 'awake') {
+      // No drowsy spell while dizzy, immune-blinking, or Pak Kyai prays —
+      // one crisis at a time keeps it fair.
+      if (this.stunT <= 0 && !this.kyai) this.sleepTimer -= dt;
+      if (this.sleepTimer <= 0 && this.stunT <= 0 && !this.kyai) {
+        this.sleepState = 'drowsy'; this.sleepP = 0.08; this.sleepTaps = 0;
+        this.sleepNeed = 5 + Math.min(3, this.night); // 5 taps N1 .. 8 taps N7
+        this.sleepCount++;
+        this.showMsg('Slamet is getting sleepy…', 1300);
+        playSfx(this, 'giggle-soft', 0.5);
+      }
+    } else if (this.sleepState === 'drowsy') {
+      // Eyes close over ~5s; each tap pushes the dark back (wakeTap).
+      this.sleepP += dt / 5.0;
+      if (this.sleepP >= 1) {
+        this.sleepState = 'asleep'; this.sleepT = 2.6; this.sleptCount++;
+        this.darkness = Math.min(99, this.darkness + 3);
+        this.showMsg('Slamet fell asleep!', 1500);
+        this.villagerSay('dark');
+      }
+    } else if (this.sleepState === 'asleep') {
+      this.sleepT -= dt;
+      if (this.sleepT <= 0) {
+        this.sleepState = 'awake'; this.sleepP = 0;
+        this.sleepTimer = this.nextSleepDelay(false);
+        this.invuln = Math.max(this.invuln, 1.2); // brief grace on waking
+        this.showMsg('Slamet wakes with a start!', 1100);
+      }
+    }
+    // Presentation: vignette closes in, prompt pulses, Zzz drifts up.
+    const p = this.sleepState === 'asleep' ? 1 : this.sleepP;
+    this.sleepVignette.setAlpha(p * 0.96).setScale(1.25 - p * 0.32);
+    const show = this.sleepState !== 'awake';
+    this.sleepPrompt.setAlpha(show ? 0.75 + Math.sin(time * 0.02) * 0.25 : 0)
+      .setScale(show ? 1 + Math.sin(time * 0.02) * 0.06 : 1);
+    this.sleepPrompt.setText(this.sleepState === 'asleep' ? 'ASLEEP!' : 'TAP! TAP! TAP!');
+    this.sleepSub.setAlpha(show ? 1 : 0);
+    this.sleepSub.setText(this.sleepState === 'asleep'
+      ? 'The village is unguarded…' : 'Slamet is falling asleep — tap the screen! (' +
+        this.sleepTaps + '/' + this.sleepNeed + ')');
+    this.sleepZzz.setAlpha(show ? 0.9 : 0)
+      .setPosition(this.keeper.x + 44, this.keeper.y - 128 - Math.sin(time * 0.004) * 8)
+      .setAngle(Math.sin(time * 0.005) * 8);
+    this.sleepGfx.clear();
+    if (show) { // eyelid bar: fills as eyes shut
+      this.sleepGfx.fillStyle(0x0a1428, 0.85);
+      this.sleepGfx.fillRoundedRect(W/2 - 90, 262, 180, 12, 6);
+      this.sleepGfx.fillStyle(0xaebfff, 1);
+      this.sleepGfx.fillRoundedRect(W/2 - 90, 262, 180 * Phaser.Math.Clamp(p, 0, 1), 12, 6);
+      this.sleepGfx.lineStyle(1, 0xcfe0ff, 0.8);
+      this.sleepGfx.strokeRoundedRect(W/2 - 90, 262, 180, 12, 6);
+    }
+  }
+
   placeWard() {
+    if (this.sleepState === 'asleep') { this.showMsg('Slamet is asleep!', 700); return; }
     if (this.stunT > 0) { this.showMsg('Slamet is dizzy!', 700); return; }
     if (this.over || this.wardCharges <= 0 || this.wardCooldown > 0) return;
     this.wardCharges--;
@@ -1164,6 +1283,7 @@ class PlayScene extends Phaser.Scene {
   // Manual relight mechanic: Slamet must stand under a dark ublik and
   // press LIGHT (touch) or E (keyboard). No auto-relight on contact.
   tryRelight() {
+    if (this.sleepState === 'asleep') { this.showMsg('Slamet is asleep — cannot relight!', 800); playSfx(this, 'click', 0.5); return; }
     if (this.stunT > 0) { this.showMsg('Slamet is dizzy — cannot relight!', 800); playSfx(this, 'click', 0.5); return; }
     if (this.over) return;
     const radius = this.up.gold ? 86 : 56;
@@ -1257,12 +1377,13 @@ class PlayScene extends Phaser.Scene {
     this.dawnLeft -= dt * this.nightRate;
     if (this.hudStretch) this.hudStretch.setText(hunting ? '🌙 The night stretches… dawn slows' : '');
     setThreat(this, hunting ? (this.ghosts.some(g => g.def.elite) ? 1 : 0.78) : 0, dt);
-    // Spawner: one ghost, or two on later nights — never a crowd.
+    // Spawner: fill up to this night's simultaneous cap, one warning at a
+    // time, gap shrinking as nights deepen (see NIGHTS spawnGap).
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0 && !this.kyai && this.ghosts.length < this.maxGhosts && this.ghostQueue.length) {
       const type = this.ghostQueue.shift();
       this.spawnGhost(type);
-      this.spawnTimer = this.maxGhosts > 1 && this.ghosts.length < this.maxGhosts ? 7 : 5;
+      this.spawnTimer = this.spawnGap;
     }
     this.updateKyai(dt);
     if (this.dawnLeft <= 0) { this.endNight(true); return; }
@@ -1270,7 +1391,8 @@ class PlayScene extends Phaser.Scene {
 
     // keeper movement + walk animation
     let vx = 0, vy = 0;
-    const stunned = this.stunT > 0;
+    this.updateSleep(dt, time);
+    const stunned = this.stunT > 0 || this.sleepState === 'asleep';
     if (stunned) this.stunT = Math.max(0, this.stunT - dt);
     const SPEED = 275 * (1 + (this.up.speed || 0) * 0.22);
     if (this.keys.A.isDown || this.keys.LEFT.isDown) vx -= 1;
@@ -1297,7 +1419,7 @@ class PlayScene extends Phaser.Scene {
     const moving = kSpeed > 18;
     this.keeper.setVelocity(this.keeperVx, this.keeperVy);
     this.keeperPhase += dt * (4 + kSpeed * 0.045);
-    this.keeper.setAngle(Phaser.Math.Clamp(this.keeperVx * 0.012, -4, 4));
+    this.keeper.setAngle(Phaser.Math.Clamp(this.keeperVx * 0.012, -4, 4) + (this.sleepState === 'drowsy' ? Math.sin(time * 0.006) * 5 * this.sleepP : this.sleepState === 'asleep' ? 7 : 0));
     this.keeper.y = Phaser.Math.Clamp(this.keeper.y, 452, 526);
     this.keeper.x = Phaser.Math.Clamp(this.keeper.x, 36, W - 36);
     if (vx !== 0) this.facing = vx > 0 ? 1 : -1;
@@ -1514,7 +1636,7 @@ class PlayScene extends Phaser.Scene {
             spr.destroy(); if (g.shadow) g.shadow.destroy(); this.ghosts.splice(gi, 1);
             // It will return later — except a defeated Buto Ijo, never.
             if (this.dawnLeft > 12 && g.type !== 'buto-ijo') this.ghostQueue.push(g.type);
-            this.spawnTimer = Math.max(this.spawnTimer, 3.5);
+            this.spawnTimer = Math.max(this.spawnTimer, this.spawnGap * 0.6);
             continue;
           }
         } else if (g.state === 'windup') {
@@ -1622,7 +1744,7 @@ class PlayScene extends Phaser.Scene {
         yOff += g.spawnYOff * (1 - e);
         spawnMul = g.spawnScale + (1 - g.spawnScale) * e;
         spr.setAlpha(g.baseAlpha * e);
-        if (g.shadow) g.shadow.setAlpha(0.38 * e);
+        if (g.shadow) g.shadow.setAlpha((def.mode === 'fly' ? 0.14 : 0.38) * e);
       } else if (g.baseAlpha != null) spr.setAlpha(g.baseAlpha);
       spr.x = Phaser.Math.Clamp(spr.x + vx * dt, -80, W + 80);
       spr.y = def.lane + yOff - (g.flyUp || 0);
@@ -1634,7 +1756,7 @@ class PlayScene extends Phaser.Scene {
         const air = Phaser.Math.Clamp(-yOff / 90, 0, 1);
         g.shadow.x = spr.x;
         g.shadow.setScale(2.6 - air * 1.1, 0.55 - air * 0.2);
-        g.shadow.setAlpha((0.38 - air * 0.2) * spawnMul);
+        g.shadow.setAlpha(((def.mode === 'fly' ? 0.16 : 0.38) - air * 0.08) * spawnMul);
       }
       if (g.animKey && spr.anims) spr.anims.timeScale = Phaser.Math.Clamp(spd / 120, 0.35, 1.9);
       if (distKeeper < 46 && this.invuln <= 0 && this.stunT <= 0 && g.trapped <= 0 && g.state !== 'leave' && g.state !== 'startle' && g.state !== 'materialize') {

@@ -68,3 +68,16 @@ stolen) and he is dizzy/stunned 2.3s (elite 2.7s, Buto Ijo 3.0s) — orbiting
 stars, DIZZY label and a draining bar above his head, no movement, no
 relight, no ward. Afterwards he is briefly immune (~2.5s, blinking) so
 ghosts cannot stun-lock him.
+
+## v14 (19 Dec 2026)
+Kuntilanak's residual magenta shadow/fringe cleaned — and every other
+ghost sprite audited the same way (stray edge fragments and baked magenta
+ground slabs removed/despilled, tools/clean-ghost-sprites.py); flying
+ghosts now cast only a faint ground shadow. Ghosts multiply as nights
+deepen: queue 1/3/3/4/5/6/7, simultaneous cap 1/1/2/2/2/3/3, spawn gap
+6.5s shrinking to 3s — spawn warnings and post-stun immunity keep it fair.
+New sleepiness: sometimes Slamet gets drowsy, a vignette darkens the
+screen with Zzz and a TAP! TAP! TAP! prompt; tap the screen (outside the
+joystick zone) or press Enter 5-8 times within ~5s to wake him, or he
+falls asleep for ~2.6s, unguarded. Deeper nights and more hunting ghosts
+make drowsy spells more frequent.
